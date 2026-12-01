@@ -7,9 +7,9 @@ const API_URL =
   'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22&limit=50';
 
 export default function CatalogueScreen() {
-  const [cars, setCars] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [cars, setCars] = useState([]); //cars stock le tab des modèles audi
+  const [loading, setLoading] = useState(true);//roue de vchargement
+  const [error, setError] = useState(null); 
 
   useEffect(() => {
     fetch(API_URL)
@@ -20,7 +20,7 @@ export default function CatalogueScreen() {
         return response.json();
       })
       .then((data) => {
-        setCars(data.results || []);
+        setCars(data.results || []);//1fois
         setLoading(false);
       })
       .catch((err) => {
@@ -32,7 +32,7 @@ export default function CatalogueScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#d32f2f" />
+        <ActivityIndicator size="large" color="red" />
         <Text style={styles.statusText}>Chargement des modèles Audi...</Text>
       </View>
     );
@@ -54,7 +54,7 @@ export default function CatalogueScreen() {
 
       <FlatList
         data={cars}
-        keyExtractor={(item, index) => `${item.model}-${item.year}-${index}`}
+        keyExtractor={(item, index) => `${item.model}-${item.year}-${index}`}//1id/carte
         renderItem={({ item }) => (
           <CarCard
             car={item}
