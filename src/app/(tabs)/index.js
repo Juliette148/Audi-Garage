@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import CarCard from "../../components/CarCard";
 
@@ -29,12 +29,18 @@ export default function CatalogueScreen() {
         setError(err.message);
         setLoading(false);
       });
-    AsyncStorage.getItem("favoris").then((sauvegarde) => {
+   
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      AsyncStorage.getItem("favoris").then((sauvegarde) => {
       if (sauvegarde !== null) {
         setFavorites(JSON.parse(sauvegarde));
       }
     });
-  }, []);
+    }, [])
+  );
+
 
   function toggleFavorite(car) {
     const id = `${car.model}-${car.year}-${car.trany}`;
