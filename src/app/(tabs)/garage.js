@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { View, Text, FlatList, ActivityIndicator, StyleSheet } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CarCard from "../../components/CarCard";
 
@@ -13,19 +13,29 @@ export default function Garage() {
   const [favorites, setFavorites] = useState([]);
 
   useEffect(() => {
-    async function charger() {
+    async function chargerVoitures() {
       const response = await fetch(API_URL);
       const data = await response.json();
       setCars(data.results || []);
-
-      const sauvegarde = await AsyncStorage.getItem("favoris");
-      if (sauvegarde !== null) {
-        setFavorites(JSON.parse(sauvegarde));
-      }
     }
 
-    charger();
+    chargerVoitures();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      async function chargerFavoris() {
+        const sauvegarde = await AsyncStorage.getItem("favoris");
+        if (sauvegarde !== null) {
+          setFavorites(JSON.parse(sauvegarde));
+        } else {
+          setFavorites([]);
+        }
+      }
+
+      chargerFavoris();
+    }, [])
+  );
 
   async function toggleFavorite(car) {
     const id = `${car.model}-${car.year}-${car.trany}`;
