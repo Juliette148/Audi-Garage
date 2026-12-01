@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
-import { View, Text, FlatList, ActivityIndicator, StyleSheet } from "react-native";
-import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import CarCard from "../../components/CarCard";
 
 const API_URL =
@@ -8,8 +9,9 @@ const API_URL =
 
 export default function CatalogueScreen() {
   const [cars, setCars] = useState([]); //cars stock le tab des modèles audi
-  const [loading, setLoading] = useState(true);//roue de vchargement
-  const [error, setError] = useState(null); 
+  const [loading, setLoading] = useState(true); //roue de chargement
+  const [error, setError] = useState(null);
+  const [favorites, setFavorites] = useState([]);
 
   useEffect(() => {
     fetch(API_URL)
@@ -27,7 +29,31 @@ export default function CatalogueScreen() {
         setError(err.message);
         setLoading(false);
       });
+   
   }, []);
+  useFocusEffect(
+    useCallback(() => {
+      AsyncStorage.getItem("favoris").then((sauvegarde) => {
+      if (sauvegarde !== null) {
+        setFavorites(JSON.parse(sauvegarde));
+      }
+    });
+    }, [])
+  );
+
+
+  function toggleFavorite(car) {
+    const id = `${car.model}-${car.year}-${car.trany}`;
+    let nouveauxFavoris;
+    if (favorites.includes(id)) {
+      nouveauxFavoris = favorites.filter((favId) => favId !== id);
+    } else {
+      nouveauxFavoris = [...favorites, id];
+    }
+    setFavorites(nouveauxFavoris);
+    AsyncStorage.setItem("favoris", JSON.stringify(nouveauxFavoris));
+  }
+
 
   if (loading) {
     return (
@@ -58,6 +84,8 @@ export default function CatalogueScreen() {
         renderItem={({ item }) => (
           <CarCard
             car={item}
+            isFavorite={favorites.includes(`${item.model}-${item.year}-${item.trany}`)}
+            onToggleFavorite={toggleFavorite}
             onPress={() =>
               router.push({
                 pathname: "/detail",
