@@ -1,13 +1,12 @@
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 export default function CarCard({ car, onPress, isFavorite = false, onToggleFavorite }) {
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
+    <View style={styles.card}>
       <View style={styles.topRow}>
         <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation();
+          onPress={() => {
             if (onToggleFavorite) onToggleFavorite(car);
           }}
         >
@@ -19,15 +18,15 @@ export default function CarCard({ car, onPress, isFavorite = false, onToggleFavo
         </TouchableOpacity>
       </View>
 
-      <View style={styles.bottomRow}>
+      <TouchableOpacity style={styles.bottomRow} onPress={onPress}>
         <View>
           <Text style={styles.model}>Audi {car.model}</Text>
           <Text style={styles.info}>Année : {car.year}</Text>
           <Text style={styles.info}>Carburant : {car.fueltype1}</Text>
         </View>
         <Ionicons name="chevron-forward" size={24} color="#333" />
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+    </View>
   );
 }
 
