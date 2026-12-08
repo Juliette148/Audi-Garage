@@ -108,6 +108,7 @@ export default function CatalogueScreen() {
                   displ: item.displ,
                   cylinders: item.cylinders,
                   comb08: item.comb08,
+                  combe: item.combe,
                 },
               })
             }
