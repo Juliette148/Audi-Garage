@@ -3,6 +3,7 @@ import { View, Text, FlatList, ActivityIndicator, StyleSheet } from "react-nativ
 import { router, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import CarCard from "../../components/CarCard";
+import SearchBar from "../../components/SearchBar";
 
 const API_URL =
   'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22&limit=50';
@@ -11,6 +12,7 @@ const API_URL =
 export default function Garage() {
   const [cars, setCars] = useState(null);
   const [favorites, setFavorites] = useState([]);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     async function chargerVoitures() {
@@ -60,9 +62,14 @@ export default function Garage() {
     );
   }
 
-  const favoris = cars.filter((car) => {
+  const favorisFiltered = cars.filter((car) => {
     const id = `${car.model}-${car.year}-${car.trany}`;
-    return favorites.includes(id);
+    const estFavori = favorites.includes(id);
+    const correspondRecherche = `audi ${car.model}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    return estFavori && correspondRecherche;
   });
 
   return (
@@ -71,11 +78,17 @@ export default function Garage() {
          <Text style={styles.titleRed}>Mon </Text>Garage
       </Text>
       <Text style={styles.countText}>
-        {favoris.length > 1 ? "Mes véhicules favoris" : "Mon véhicule favori"} {favoris.length} 
+        {favorisFiltered.length > 1 ? "Mes véhicules favoris" : "Mon véhicule favori"} {favorisFiltered.length} 
       </Text>
 
+      <SearchBar
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Rechercher dans mes favoris..."
+      />
+
       <FlatList
-        data={favoris}
+        data={favorisFiltered}
         extraData={favorites}
         keyExtractor={(item, index) => `${item.model}-${item.year}-${index}`}
         ListEmptyComponent={
