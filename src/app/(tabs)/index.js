@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import CarCard from "../../components/CarCard";
+import SearchBar from "../../components/SearchBar";
 
 const API_URL =
   'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22&limit=50';
@@ -12,6 +13,7 @@ export default function CatalogueScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [favorites, setFavorites] = useState([]);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     fetch(API_URL)
@@ -72,14 +74,23 @@ export default function CatalogueScreen() {
     );
   }
 
+  const filteredCars = cars.filter((car) =>
+    `audi ${car.model}`.toLowerCase().includes(search.toLowerCase())
+  );
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>
         <Text style={styles.titleRed}>Audi</Text> Garage
       </Text>
 
+      <SearchBar
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Rechercher un modèle (ex: A4, Q5...)"
+      />
       <FlatList
-        data={cars}
+        data={filteredCars}
         keyExtractor={(item, index) => `${item.model}-${item.year}-${index}`}
         renderItem={({ item }) => (
           <CarCard
