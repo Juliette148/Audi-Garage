@@ -5,44 +5,85 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-nativ
 import CarCard from "../../components/CarCard";
 import SearchBar from "../../components/SearchBar";
 
-const API_URL =
-  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22&limit=50';
+const BASE_API =
+  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22%20AND%20year%3E%3D2005&limit=100';
+
+// Normalise proprement les noms de modèles (ex: "RS e-tron GT", "RS 3", "RS Q8", "TT RS", "e-tron GT", "A4")
+export function getBaseModel(model) {
+  const clean = model.trim();
+  if (/^RS[\s-]?e-tron/i.test(clean)) {
+    return "RS e-tron GT";
+  }
+  if (/^RS[\s-]?Q\d/i.test(clean)) {
+    const match = clean.match(/^RS[\s-]?(Q\d)/i);
+    return `RS ${match[1].toUpperCase()}`;
+  }
+  const rsMatch = clean.match(/^RS[\s-]?(\d)/i);
+  if (rsMatch) {
+    return `RS ${rsMatch[1]}`;
+  }
+  if (/^TT[\s-]?RS/i.test(clean)) {
+    return "TT RS";
+  }
+  if (/^e-tron[\s-]?GT/i.test(clean)) {
+    return "e-tron GT";
+  }
+  return clean.split(" ")[0];
+}
 
 export default function CatalogueScreen() {
-  const [cars, setCars] = useState([]); //cars stock le tab des modèles audi
-  const [loading, setLoading] = useState(true); //roue de chargement
+  const [cars, setCars] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [favorites, setFavorites] = useState([]);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    fetch(API_URL)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Erreur réseau lors de la récupération des données");
-        }
-        return response.json();
-      })
-      .then((data) => {
-        setCars(data.results || []);//1fois
+    // On récupère 3 pages de 100 (300 véhicules) en parallèle pour couvrir toute la gamme Audi
+    Promise.all([
+      fetch(`${BASE_API}&offset=0`).then((res) => res.json()),
+      fetch(`${BASE_API}&offset=100`).then((res) => res.json()),
+      fetch(`${BASE_API}&offset=200`).then((res) => res.json()),
+    ])
+      .then(([page1, page2, page3]) => {
+        const rawCars = [
+          ...(page1.results || []),
+          ...(page2.results || []),
+          ...(page3.results || []),
+        ];
+
+        const seenBaseModels = new Set();
+        const uniqueBaseCars = rawCars.filter((car) => {
+          const baseModel = getBaseModel(car.model).toUpperCase();
+          if (seenBaseModels.has(baseModel)) {
+            return false;
+          }
+          seenBaseModels.add(baseModel);
+          return true;
+        });
+
+        uniqueBaseCars.sort((a, b) =>
+          getBaseModel(a.model).localeCompare(getBaseModel(b.model))
+        );
+
+        setCars(uniqueBaseCars);
         setLoading(false);
       })
       .catch((err) => {
         setError(err.message);
         setLoading(false);
       });
-   
   }, []);
+
   useFocusEffect(
     useCallback(() => {
       AsyncStorage.getItem("favoris").then((sauvegarde) => {
-      if (sauvegarde !== null) {
-        setFavorites(JSON.parse(sauvegarde));
-      }
-    });
+        if (sauvegarde !== null) {
+          setFavorites(JSON.parse(sauvegarde));
+        }
+      });
     }, [])
   );
-
 
   function toggleFavorite(car) {
     const id = `${car.model}-${car.year}-${car.trany}`;
@@ -55,7 +96,6 @@ export default function CatalogueScreen() {
     setFavorites(nouveauxFavoris);
     AsyncStorage.setItem("favoris", JSON.stringify(nouveauxFavoris));
   }
-
 
   if (loading) {
     return (
@@ -75,7 +115,7 @@ export default function CatalogueScreen() {
   }
 
   const filteredCars = cars.filter((car) =>
-    `audi ${car.model}`.toLowerCase().includes(search.toLowerCase())
+    `audi ${getBaseModel(car.model)}`.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -87,27 +127,28 @@ export default function CatalogueScreen() {
       <SearchBar
         value={search}
         onChangeText={setSearch}
-        placeholder="Rechercher un modèle (ex: A4, Q5...)"
+        placeholder="Rechercher un modèle (ex: A4, Q5, RS...)"
       />
       <FlatList
         data={filteredCars}
-        keyExtractor={(item, index) => `${item.model}-${item.year}-${index}`}
+        keyExtractor={(item) => getBaseModel(item.model)}
         renderItem={({ item }) => (
           <CarCard
             car={item}
             isFavorite={favorites.includes(`${item.model}-${item.year}-${item.trany}`)}
             onToggleFavorite={toggleFavorite}
-            onPress={() =>
+            onPress={(imageUrl) =>
               router.push({
                 pathname: "/detail",
                 params: {
-                  model: item.model,
+                  model: getBaseModel(item.model),
                   year: item.year,
                   fueltype1: item.fueltype1,
                   trany: item.trany,
                   displ: item.displ,
                   cylinders: item.cylinders,
                   comb08: item.comb08,
+                  imageUrl: imageUrl,
                 },
               })
             }
