@@ -1,48 +1,28 @@
-import { useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { getBaseModel } from "../app/(tabs)/index";
 
 const imageCache = {};
 
-function getBaseModel(model) {
-  const clean = model.trim();
-  if (/^RS[\s-]?e-tron/i.test(clean)) {
-    return "RS e-tron GT";
-  }
-  if (/^RS[\s-]?Q\d/i.test(clean)) {
-    const match = clean.match(/^RS[\s-]?(Q\d)/i);
-    return `RS ${match[1].toUpperCase()}`;
-  }
-  const rsMatch = clean.match(/^RS[\s-]?(\d)/i);
-  if (rsMatch) {
-    return `RS ${rsMatch[1]}`;
-  }
-  if (/^TT[\s-]?RS/i.test(clean)) {
-    return "TT RS";
-  }
-  if (/^e-tron[\s-]?GT/i.test(clean)) {
-    return "e-tron GT";
-  }
-  return clean.split(" ")[0];
-}
+// Associe certains modèles particuliers à leur page Wikipédia exacte
+const PAGES_WIKI = {
+  allroad: "Audi_A4_allroad_quattro",
+  "e-tron": "Audi_e-tron_(2018)",
+  "e-tron GT": "Audi_e-tron_GT",
+  "RS e-tron GT": "Audi_e-tron_GT",
+  "RS 3": "Audi_RS_3",
+  "RS 4": "Audi_RS_4",
+  "RS 5": "Audi_A5",
+  "RS 6": "Audi_RS_6",
+  "RS 7": "Audi_A7",
+  "RS Q8": "Audi_Q8",
+  "TT RS": "Audi_TT",
+  TTS: "Audi_TT",
+};
 
-// Associe chaque modèle à sa page Wikipédia officielle (avec photo garantie)
-function getWikiPageTitle(baseModel) {
-  const map = {
-    allroad: "Audi_A4_allroad_quattro",
-    "e-tron": "Audi_e-tron_(2018)",
-    "e-tron GT": "Audi_e-tron_GT",
-    "RS e-tron GT": "Audi_e-tron_GT",
-    "RS 3": "Audi_RS_3",
-    "RS 4": "Audi_RS_4",
-    "RS 5": "Audi_A5",
-    "RS 6": "Audi_RS_6",
-    "RS 7": "Audi_A7",
-    "RS Q8": "Audi_Q8",
-    "TT RS": "Audi_TT",
-    TTS: "Audi_TT",
-  };
-  return map[baseModel] || `Audi_${baseModel.replace(/\s+/g, "_")}`;
+function getWikiTitle(baseModel) {
+  return PAGES_WIKI[baseModel] || `Audi_${baseModel.replaceAll(" ", "_")}`;
 }
 
 export default function CarCard({ car, onPress, isFavorite = false, onToggleFavorite }) {
@@ -50,61 +30,55 @@ export default function CarCard({ car, onPress, isFavorite = false, onToggleFavo
   const [imageUrl, setImageUrl] = useState(imageCache[baseModel] || null);
 
   useEffect(() => {
+    // Si l'image est déjà en cache, on l'affiche directement
     if (imageCache[baseModel]) {
       setImageUrl(imageCache[baseModel]);
       return;
     }
 
     setImageUrl(null);
-    let isCancelled = false;
+    let ignore = false;
 
-    async function fetchWikiSummary(title) {
-      const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
-      const response = await fetch(url, {
-        headers: {
-          "User-Agent": "AudiGarageStudentApp/1.0 (contact@example.com)",
-        },
+    async function chargerPhotoWiki(titre) {
+      const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(titre)}`;
+      const res = await fetch(url, {
+        headers: { "User-Agent": "AudiGarageStudentApp/1.0" },
       });
-      if (!response.ok) return null;
-      const data = await response.json();
+      if (!res.ok) return null;
+      const data = await res.json();
       return data.thumbnail?.source || data.originalimage?.source || null;
     }
 
-    async function fetchCarImage() {
+    async function recupererImage() {
       try {
-        const pageTitle = getWikiPageTitle(baseModel);
-        let rawUrl = await fetchWikiSummary(pageTitle);
+        let photoBrute = await chargerPhotoWiki(getWikiTitle(baseModel));
 
-        // Secours si la page Wikipédia n'a pas d'image principale exposée
-        if (!rawUrl && baseModel.includes("e-tron")) {
-          rawUrl = await fetchWikiSummary("Audi_e-tron_(2018)");
+        // Secours pour les modèles électriques e-tron
+        if (!photoBrute && baseModel.includes("e-tron")) {
+          photoBrute = await chargerPhotoWiki("Audi_e-tron_(2018)");
         }
 
-        if (!isCancelled && rawUrl) {
-          const proxiedUrl = "https://wsrv.nl/?url=" + encodeURIComponent(rawUrl) + "&w=500";
-          imageCache[baseModel] = proxiedUrl;
-          setImageUrl(proxiedUrl);
+        if (!ignore && photoBrute) {
+          const urlFinale = `https://wsrv.nl/?url=${encodeURIComponent(photoBrute)}&w=500`;
+          imageCache[baseModel] = urlFinale;
+          setImageUrl(urlFinale);
         }
-      } catch (error) {
-        console.log("Erreur image pour", baseModel, ":", error);
+      } catch (err) {
+        console.log("Erreur chargement image :", baseModel, err);
       }
     }
 
-    fetchCarImage();
+    recupererImage();
 
     return () => {
-      isCancelled = true;
+      ignore = true;
     };
   }, [baseModel]);
 
   return (
     <View style={styles.card}>
       <View style={styles.topRow}>
-        <TouchableOpacity
-          onPress={() => {
-            if (onToggleFavorite) onToggleFavorite(car);
-          }}
-        >
+        <TouchableOpacity onPress={() => onToggleFavorite && onToggleFavorite(car)}>
           <Ionicons
             name={isFavorite ? "heart" : "heart-outline"}
             size={24}
