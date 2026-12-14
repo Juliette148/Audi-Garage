@@ -1,8 +1,10 @@
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import {ActivityIndicator,FlatList,StyleSheet,Text,TouchableOpacity,View,} from "react-native";
 import CarCard from "../../components/CarCard";
+import Filter from "../../components/Filter";
 import SearchBar from "../../components/SearchBar";
 
 const BASE_API =
@@ -40,9 +42,12 @@ export default function CatalogueScreen() {
   const [error, setError] = useState(null);
   const [favorites, setFavorites] = useState([]);
   const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedFuel, setSelectedFuel] = useState("");
+  const [selectedTrany, setSelectedTrany] = useState("");
+  const [year, setYear] = useState("");
 
   useEffect(() => {
-    // Récupération de 300 véhicules (3 pages de 100) pour couvrir toute la gamme
     Promise.all([
       fetch(`${BASE_API}&offset=0`).then((res) => res.json()),
       fetch(`${BASE_API}&offset=100`).then((res) => res.json()),
@@ -55,7 +60,6 @@ export default function CatalogueScreen() {
           ...(page3.results || []),
         ];
 
-        // Dédoublonnage : on garde un seul exemplaire par modèle de base
         const modelesDejaVus = [];
         const voituresUniques = toutesLesVoitures.filter((car) => {
           const modele = getBaseModel(car.model).toUpperCase();
@@ -66,7 +70,6 @@ export default function CatalogueScreen() {
           return true;
         });
 
-        // Tri par ordre alphabétique
         voituresUniques.sort((a, b) =>
           getBaseModel(a.model).localeCompare(getBaseModel(b.model))
         );
@@ -100,6 +103,12 @@ export default function CatalogueScreen() {
     AsyncStorage.setItem("favoris", JSON.stringify(nouveauxFavoris));
   }
 
+  function resetFilters() {
+    setSelectedFuel("");
+    setSelectedTrany("");
+    setYear("");
+  }
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -117,9 +126,24 @@ export default function CatalogueScreen() {
     );
   }
 
-  const filteredCars = cars.filter((car) =>
-    `audi ${getBaseModel(car.model)}`.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredCars = cars.filter((car) => {
+    const matchSearch = `audi ${getBaseModel(car.model)}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+    const matchFuel =
+      selectedFuel === "" ||
+      (car.fueltype1 && car.fueltype1.includes(selectedFuel));
+    const matchTrany =
+      selectedTrany === "" ||
+      (car.trany && car.trany.includes(selectedTrany));
+    const matchYear =
+      year.length < 4 || Number(car.year) === Number(year);
+
+    return matchSearch && matchFuel && matchTrany && matchYear;
+  });
+
+  const hasActiveFilters =
+    selectedFuel !== "" || selectedTrany !== "" || year.length === 4;
 
   return (
     <View style={styles.container}>
@@ -127,15 +151,48 @@ export default function CatalogueScreen() {
         <Text style={styles.titleRed}>Audi</Text> Garage
       </Text>
 
-      <SearchBar
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Rechercher un modèle (ex: A4, Q5, RS...)"
-      />
+      <View style={styles.searchRow}>
+        <SearchBar
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Rechercher un modèle (ex: A4, Q5, RS...)"
+        />
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            (showFilters || hasActiveFilters) && styles.filterButtonActive,
+          ]}
+          onPress={() => setShowFilters(!showFilters)}
+        >
+          <Ionicons
+            name="options-outline"
+            size={22}
+            color={showFilters || hasActiveFilters ? "#fff" : "#333"}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {showFilters && (
+        <Filter
+          selectedFuel={selectedFuel}
+          onSelectFuel={setSelectedFuel}
+          selectedTrany={selectedTrany}
+          onSelectTrany={setSelectedTrany}
+          year={year}
+          onChangeYear={setYear}
+          onReset={resetFilters}
+        />
+      )}
 
       <FlatList
         data={filteredCars}
+        extraData={favorites}
         keyExtractor={(item) => getBaseModel(item.model)}
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>
+            Aucun véhicule ne correspond à vos critères.
+          </Text>
+        }
         renderItem={({ item }) => (
           <CarCard
             car={item}
@@ -188,6 +245,26 @@ const styles = StyleSheet.create({
   titleRed: {
     color: "#d32f2f",
   },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16,
+  },
+  filterButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#ddd",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterButtonActive: {
+    backgroundColor: "#d32f2f",
+    borderColor: "#d32f2f",
+  },
   statusText: {
     marginTop: 10,
     color: "#555",
@@ -196,5 +273,11 @@ const styles = StyleSheet.create({
     color: "#d32f2f",
     fontSize: 16,
     textAlign: "center",
+  },
+  emptyText: {
+    textAlign: "center",
+    color: "#666",
+    fontSize: 16,
+    marginTop: 40,
   },
 });

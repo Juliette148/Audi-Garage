@@ -29,6 +29,7 @@ export default function SearchBar({
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#fff",
@@ -37,7 +38,6 @@ const styles = StyleSheet.create({
     borderColor: "#ddd",
     paddingHorizontal: 12,
     height: 46,
-    marginBottom: 16,
   },
   icon: {
     marginRight: 8,

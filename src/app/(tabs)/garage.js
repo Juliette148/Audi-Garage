@@ -1,8 +1,10 @@
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import {ActivityIndicator,FlatList,StyleSheet,Text,TouchableOpacity,View,} from "react-native";
 import CarCard from "../../components/CarCard";
+import Filter from "../../components/Filter";
 import SearchBar from "../../components/SearchBar";
 import { getBaseModel } from "./index";
 
@@ -13,6 +15,12 @@ export default function Garage() {
   const [cars, setCars] = useState(null);
   const [favorites, setFavorites] = useState([]);
   const [search, setSearch] = useState("");
+
+  // States du formulaire de filtres
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedFuel, setSelectedFuel] = useState("");
+  const [selectedTrany, setSelectedTrany] = useState("");
+  const [year, setYear] = useState("");
 
   useEffect(() => {
     async function chargerVoitures() {
@@ -77,6 +85,12 @@ export default function Garage() {
     await AsyncStorage.setItem("favoris", JSON.stringify(nouveauxFavoris));
   }
 
+  function resetFilters() {
+    setSelectedFuel("");
+    setSelectedTrany("");
+    setYear("");
+  }
+
   if (cars === null) {
     return (
       <View style={styles.center}>
@@ -89,12 +103,23 @@ export default function Garage() {
   const favorisFiltered = cars.filter((car) => {
     const id = `${getBaseModel(car.model)}-${car.year}-${car.trany}`;
     const estFavori = favorites.includes(id);
-    const correspondRecherche = `audi ${getBaseModel(car.model)}`
+    const matchSearch = `audi ${getBaseModel(car.model)}`
       .toLowerCase()
       .includes(search.toLowerCase());
+    const matchFuel =
+      selectedFuel === "" ||
+      (car.fueltype1 && car.fueltype1.includes(selectedFuel));
+    const matchTrany =
+      selectedTrany === "" ||
+      (car.trany && car.trany.includes(selectedTrany));
+    const matchYear =
+      year.length < 4 || Number(car.year) === Number(year);
 
-    return estFavori && correspondRecherche;
+    return estFavori && matchSearch && matchFuel && matchTrany && matchYear;
   });
+
+  const hasActiveFilters =
+    selectedFuel !== "" || selectedTrany !== "" || year.length === 4;
 
   return (
     <View style={styles.container}>
@@ -102,14 +127,42 @@ export default function Garage() {
         <Text style={styles.titleRed}>Mon </Text>Garage
       </Text>
       <Text style={styles.countText}>
-        {favorisFiltered.length > 1 ? "Mes véhicules favoris" : "Mon véhicule favori"} {favorisFiltered.length}
+        {favorisFiltered.length > 1 ? "Mes véhicules favoris" : "Mon véhicule favori"}{" "}
+        {favorisFiltered.length}
       </Text>
 
-      <SearchBar
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Rechercher dans mes favoris..."
-      />
+      <View style={styles.searchRow}>
+        <SearchBar
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Rechercher dans mes favoris..."
+        />
+        <TouchableOpacity
+          style={[
+            styles.filterButton,
+            (showFilters || hasActiveFilters) && styles.filterButtonActive,
+          ]}
+          onPress={() => setShowFilters(!showFilters)}
+        >
+          <Ionicons
+            name="options-outline"
+            size={22}
+            color={showFilters || hasActiveFilters ? "#fff" : "#333"}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {showFilters && (
+        <Filter
+          selectedFuel={selectedFuel}
+          onSelectFuel={setSelectedFuel}
+          selectedTrany={selectedTrany}
+          onSelectTrany={setSelectedTrany}
+          year={year}
+          onChangeYear={setYear}
+          onReset={resetFilters}
+        />
+      )}
 
       <FlatList
         data={favorisFiltered}
@@ -117,7 +170,9 @@ export default function Garage() {
         keyExtractor={(item) => getBaseModel(item.model)}
         ListEmptyComponent={
           <Text style={styles.emptyText}>
-            Aucun véhicule favori pour le moment.
+            {favorites.length === 0
+              ? "Aucun véhicule favori pour le moment."
+              : "Aucun favori ne correspond à vos filtres."}
           </Text>
         }
         renderItem={({ item }) => (
@@ -174,6 +229,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#555",
     marginBottom: 16,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 16,
+  },
+  filterButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#ddd",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filterButtonActive: {
+    backgroundColor: "#d32f2f",
+    borderColor: "#d32f2f",
   },
   statusText: {
     marginTop: 10,
