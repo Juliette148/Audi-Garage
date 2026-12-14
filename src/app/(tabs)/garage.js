@@ -1,13 +1,13 @@
-import { useState, useEffect, useCallback } from "react";
-import { View, Text, FlatList, ActivityIndicator, StyleSheet } from "react-native";
-import { router, useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 import CarCard from "../../components/CarCard";
 import SearchBar from "../../components/SearchBar";
+import { getBaseModel } from "./index";
 
-const API_URL =
-  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22&limit=50';
-
+const BASE_API =
+  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/all-vehicles-model/records?where=make%3D%22Audi%22%20AND%20year%3E%3D2005&limit=100';
 
 export default function Garage() {
   const [cars, setCars] = useState(null);
@@ -16,9 +16,33 @@ export default function Garage() {
 
   useEffect(() => {
     async function chargerVoitures() {
-      const response = await fetch(API_URL);
-      const data = await response.json();
-      setCars(data.results || []);
+      const [page1, page2, page3] = await Promise.all([
+        fetch(`${BASE_API}&offset=0`).then((res) => res.json()),
+        fetch(`${BASE_API}&offset=100`).then((res) => res.json()),
+        fetch(`${BASE_API}&offset=200`).then((res) => res.json()),
+      ]);
+
+      const rawCars = [
+        ...(page1.results || []),
+        ...(page2.results || []),
+        ...(page3.results || []),
+      ];
+
+      const seenBaseModels = new Set();
+      const uniqueBaseCars = rawCars.filter((car) => {
+        const baseModel = getBaseModel(car.model).toUpperCase();
+        if (seenBaseModels.has(baseModel)) {
+          return false;
+        }
+        seenBaseModels.add(baseModel);
+        return true;
+      });
+
+      uniqueBaseCars.sort((a, b) =>
+        getBaseModel(a.model).localeCompare(getBaseModel(b.model))
+      );
+
+      setCars(uniqueBaseCars);
     }
 
     chargerVoitures();
@@ -40,7 +64,7 @@ export default function Garage() {
   );
 
   async function toggleFavorite(car) {
-    const id = `${car.model}-${car.year}-${car.trany}`;
+    const id = `${getBaseModel(car.model)}-${car.year}-${car.trany}`;
     let nouveauxFavoris;
 
     if (favorites.includes(id)) {
@@ -63,9 +87,9 @@ export default function Garage() {
   }
 
   const favorisFiltered = cars.filter((car) => {
-    const id = `${car.model}-${car.year}-${car.trany}`;
+    const id = `${getBaseModel(car.model)}-${car.year}-${car.trany}`;
     const estFavori = favorites.includes(id);
-    const correspondRecherche = `audi ${car.model}`
+    const correspondRecherche = `audi ${getBaseModel(car.model)}`
       .toLowerCase()
       .includes(search.toLowerCase());
 
@@ -75,10 +99,10 @@ export default function Garage() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>
-         <Text style={styles.titleRed}>Mon </Text>Garage
+        <Text style={styles.titleRed}>Mon </Text>Garage
       </Text>
       <Text style={styles.countText}>
-        {favorisFiltered.length > 1 ? "Mes véhicules favoris" : "Mon véhicule favori"} {favorisFiltered.length} 
+        {favorisFiltered.length > 1 ? "Mes véhicules favoris" : "Mon véhicule favori"} {favorisFiltered.length}
       </Text>
 
       <SearchBar
@@ -90,7 +114,7 @@ export default function Garage() {
       <FlatList
         data={favorisFiltered}
         extraData={favorites}
-        keyExtractor={(item, index) => `${item.model}-${item.year}-${index}`}
+        keyExtractor={(item) => getBaseModel(item.model)}
         ListEmptyComponent={
           <Text style={styles.emptyText}>
             Aucun véhicule favori pour le moment.
@@ -101,17 +125,19 @@ export default function Garage() {
             car={item}
             isFavorite={true}
             onToggleFavorite={toggleFavorite}
-            onPress={() =>
+            onPress={(imageUrl) =>
               router.push({
                 pathname: "/detail",
                 params: {
-                  model: item.model,
+                  model: getBaseModel(item.model),
                   year: item.year,
                   fueltype1: item.fueltype1,
                   trany: item.trany,
                   displ: item.displ,
                   cylinders: item.cylinders,
                   comb08: item.comb08,
+                  combe: item.combe,
+                  imageUrl: imageUrl,
                 },
               })
             }

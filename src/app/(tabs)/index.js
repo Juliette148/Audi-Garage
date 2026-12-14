@@ -86,7 +86,7 @@ export default function CatalogueScreen() {
   );
 
   function toggleFavorite(car) {
-    const id = `${car.model}-${car.year}-${car.trany}`;
+    const id = `${getBaseModel(car.model)}-${car.year}-${car.trany}`;
     let nouveauxFavoris;
     if (favorites.includes(id)) {
       nouveauxFavoris = favorites.filter((favId) => favId !== id);
@@ -135,7 +135,7 @@ export default function CatalogueScreen() {
         renderItem={({ item }) => (
           <CarCard
             car={item}
-            isFavorite={favorites.includes(`${item.model}-${item.year}-${item.trany}`)}
+            isFavorite={favorites.includes(`${getBaseModel(item.model)}-${item.year}-${item.trany}`)}
             onToggleFavorite={toggleFavorite}
             onPress={(imageUrl) =>
               router.push({
@@ -149,6 +149,7 @@ export default function CatalogueScreen() {
                   cylinders: item.cylinders,
                   comb08: item.comb08,
                   imageUrl: imageUrl,
+                  combe: item.combe,
                 },
               })
             }
